@@ -47,11 +47,19 @@
   #tp .warn { color:#e0a030; font-size:11px; min-height:14px; margin-top:4px; }
   #tp .two + .two { margin-top:5px; }
   .up { color:var(--up); } .dn { color:var(--dn); }
+  #indmenu { position:absolute; top:4px; z-index:25; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px 0; min-width:178px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  #indmenu .it { display:flex; align-items:center; gap:8px; padding:4px 10px; }
+  #indmenu .it label { flex:1; color:var(--fg); gap:8px; }
+  #indmenu .it small { color:var(--muted); }
+  #indmenu input { accent-color:var(--accent); margin:0; }
+  #rsicfg { padding:0 7px; }
+  #rsiset { padding:2px 10px 4px 31px; color:var(--muted); font-size:12px; display:flex; align-items:center; gap:6px; }
+  #rsiper { width:52px; font:inherit; padding:1px 4px; border:1px solid var(--line); background:var(--bg); color:var(--fg); border-radius:5px; }
   #msg { position:absolute; left:10px; bottom:26px; font-size:12px; color:var(--muted); pointer-events:none; }
   /* six-period view: ?grid=1 is the host (one window, six iframes); every cell is this same page with ?cell=1 */
   #celltf { display:none; font-weight:700; color:var(--accent); }
   body.cell #celltf { display:inline; }
-  body.cell #inst, body.cell #src, body.cell #emabtn, body.cell #gobtn, body.cell #tribtn, body.cell #qpx, body.cell #ydot, body.cell #tfs, body.cell #bb, body.cell #tbtn, body.cell #pip, body.cell #add, body.cell #gridbtn, body.cell #tp { display:none !important; }
+  body.cell #inst, body.cell #src, body.cell #indbtn, body.cell #indmenu, body.cell #gobtn, body.cell #tribtn, body.cell #qpx, body.cell #ydot, body.cell #tfs, body.cell #tbtn, body.cell #pip, body.cell #add, body.cell #gridbtn, body.cell #tp { display:none !important; }
   body.lite #tbtn, body.lite #tp { display:none !important; }
   body.cell #hdr .sp { display:none; } body.cell #hdr { padding:2px 8px; font-size:12px; flex-wrap:nowrap; } body.cell #px, body.cell #dot, body.cell #etime { display:none !important; }
   #gobox { position:absolute; right:70px; top:8px; z-index:20; display:flex; gap:6px; align-items:center; background:var(--panel); border:1px solid var(--accent); border-radius:8px; padding:6px 8px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
@@ -78,8 +86,7 @@
     <span class="sp"></span>
     <span id="celltf"></span>
     <span id="tfs"></span>
-    <button id="bb" title="布林线 (20, 2σ) 开/关">BL</button>
-    <button id="emabtn" title="EMA 5 / 10 / 20 开/关">EMA</button>
+    <button id="indbtn" title="指标: 布林线 / EMA / RSI">指标 ▾</button>
     <button id="gobtn" title="输入日期时间, 图表跳到那里; 之后切换周期都保持在这个时间 (如 2026-11-12 或 2026-11-12 18:30)">To</button>
     <button id="sbup" title="往上滑: 看更大的周期">▲</button><button id="sbdn" title="往下滑: 看更小的周期">▼</button>
     <button id="tribtn" title="Tri: 4h 1d 1w 1M in four panes">Tri</button>
@@ -90,6 +97,12 @@
     <button id="add" title="再开一个窗口(最多3个)">＋</button>
   </div>
   <div id="wrap"><canvas id="cv"></canvas><div id="gcells"><div id="gslide"></div></div><div id="msg"></div><div id="toast"></div>
+  <div id="indmenu" style="display:none">
+    <div class="it"><label title="布林线 (20, 2σ)"><input type="checkbox" id="bb">BL <small>20, 2σ</small></label></div>
+    <div class="it"><label title="EMA 5 / 10 / 20"><input type="checkbox" id="emabtn">EMA <small>5 / 10 / 20</small></label></div>
+    <div class="it"><label><input type="checkbox" id="rsibtn">RSI <small id="rsilbl">14</small></label><button id="rsicfg" title="RSI 设置">⚙</button></div>
+    <div id="rsiset" style="display:none">计算周期 <input id="rsiper" type="number" min="2" max="100" step="1"><button id="rsidef" title="恢复默认 14">默认</button></div>
+  </div>
   <div id="gobox" style="display:none"><input id="goin" type="text" placeholder="2026-11-12 18:30" spellcheck="false"><button id="gook">To</button><button id="gonow" title="回到最新时间 (取消时间锚点, 跟随最新K线)">Now</button><button id="gox">✕</button></div>
   </div>
   </div>
@@ -168,27 +181,52 @@ const TFS = ["3m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"];
 const TF_TIP = { "3m": "3 分钟", "5m": "5 分钟", "15m": "15 分钟", "30m": "30 分钟", "1h": "1 小时", "4h": "4 小时", "1d": "日K线", "1w": "周K线", "1M": "月K线" };
 const TF_MS = { "3m": 18e4, "5m": 3e5, "15m": 9e5, "30m": 18e5, "1h": 36e5, "4h": 144e5, "1d": 864e5, "1w": 6048e5, "1M": 2592e6 };
 const NB = 20, KB = 2;
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id) || app.querySelector("#" + id);     // the second lookup: #app lives in the float (picture-in-picture) window
 const app = $("app"), cv = $("cv"), ctx = cv.getContext("2d");
 
 let tf = TFS.includes(Q.get("tf")) ? Q.get("tf") : (TFS.includes(store("tf")) ? store("tf") : "1h");
 let bbOn = store("bb") !== "0";
 const NES = [5, 10, 20], ECOL = ["#ff7ab6", "#4fd6c8", "#ffffff"];     // EMA periods and colours
 let emaOn = store("ema") === "1", emas = [[], [], []];
+const rsiClamp = v => { v = Math.round(+v); return v >= 2 && v <= 100 ? v : 14; };
+let rsiOn = store("rsi") === "1", rsiP = rsiClamp(store("rsip") || 14), rsiG = [], rsiL = [], rsiV = [];
 let anchor = CELL && Q.get("at") ? +Q.get("at") : null;       // the time of the jump box: every period / instrument switch keeps the chart there (null: follow the latest candle)
 let candles = [], bands = [], ticker = null, tickerAt = 0, view = { n: 90, off: 0 }, hover = null;
 let ws = null, gen = 0, lastMsg = 0, status = "init", pollTimer = null, wd = null;
 
 Object.keys(INSTS).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = INSTS[k].label; $("inst").appendChild(o); });
 $("inst").value = inst;
-$("bb").classList.toggle("on", bbOn); $("emabtn").classList.toggle("on", emaOn);
+function syncInd() {
+  $("bb").checked = bbOn; $("emabtn").checked = emaOn; $("rsibtn").checked = rsiOn; $("rsilbl").textContent = rsiP;
+  if ($("rsiper") !== app.ownerDocument.activeElement) $("rsiper").value = rsiP;
+  $("indbtn").classList.toggle("on", bbOn || emaOn || rsiOn);
+}
+syncInd();
 $("celltf").textContent = (Q.has("bi") ? ({ btc: "BTC", eth: "ETH" }[inst] || "") + " · " : INSTS[inst].yahoo && dsrc === "yahoo" ? "Yahoo · " : "") + TF_TIP[tf];
 TFS.forEach(t => { const b = document.createElement("button"); b.textContent = t; b.dataset.tf = t; b.title = TF_TIP[t]; if (t === tf) b.className = "on"; b.onclick = () => setTf(t); $("tfs").appendChild(b); });
-$("bb").onclick = () => { bbOn = !bbOn; $("bb").classList.toggle("on", bbOn); store("bb", bbOn ? "1" : "0"); render(); };
-$("emabtn").onclick = () => { emaOn = !emaOn; $("emabtn").classList.toggle("on", emaOn); store("ema", emaOn ? "1" : "0"); render(); };
+$("bb").onchange = () => { bbOn = $("bb").checked; store("bb", bbOn ? "1" : "0"); syncInd(); render(); };
+$("emabtn").onchange = () => { emaOn = $("emabtn").checked; store("ema", emaOn ? "1" : "0"); syncInd(); render(); };
+$("rsibtn").onchange = () => { rsiOn = $("rsibtn").checked; store("rsi", rsiOn ? "1" : "0"); syncInd(); render(); };
+function setRsiPeriod(v) { rsiP = rsiClamp(v); store("rsip", String(rsiP)); recomputeRsi(); syncInd(); render(); }
+$("rsicfg").onclick = () => { const d = $("rsiset"); d.style.display = d.style.display === "none" ? "flex" : "none"; };
+$("rsiper").oninput = () => { const v = +$("rsiper").value; if (Number.isInteger(v) && v >= 2 && v <= 100) setRsiPeriod(v); };     // half-typed values are left alone
+$("rsiper").onchange = () => { setRsiPeriod($("rsiper").value); $("rsiper").value = rsiP; };
+$("rsidef").onclick = () => { setRsiPeriod(14); $("rsiper").value = 14; };
+$("indbtn").onclick = () => {
+  const m = $("indmenu"); if (m.style.display !== "none") { m.style.display = "none"; return; }
+  m.style.display = "block";
+  const w = $("wrap").getBoundingClientRect(), b = $("indbtn").getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(b.left - w.left, w.width - m.offsetWidth - 4)) + "px";
+};
+app.addEventListener("pointerdown", e => { if (!e.target.closest("#indmenu, #indbtn")) $("indmenu").style.display = "none"; }, true);     // a click elsewhere closes the menu
+app.addEventListener("keydown", e => { if (e.key === "Escape") $("indmenu").style.display = "none"; });
 window.addEventListener("storage", e => {
-  if (e.key === "bb") { bbOn = e.newValue !== "0"; $("bb").classList.toggle("on", bbOn); render(); }
-  if (e.key === "ema") { emaOn = e.newValue === "1"; $("emabtn").classList.toggle("on", emaOn); render(); }
+  if (e.key === "bb") bbOn = e.newValue !== "0";
+  else if (e.key === "ema") emaOn = e.newValue === "1";
+  else if (e.key === "rsi") rsiOn = e.newValue === "1";
+  else if (e.key === "rsip") { rsiP = rsiClamp(e.newValue); recomputeRsi(); }
+  else return;
+  syncInd(); render();
 });   // other windows of the app
 function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = "none", 2500); }
 function reportState() { if (CELL) return; try { if (window.pywebview && pywebview.api && pywebview.api.set_state) pywebview.api.set_state(inst, tf, btnRefresh.title || INSTS[inst].title); } catch (e) {} }
@@ -288,14 +326,14 @@ function setSix(on) {
 }
 function sixPush() {   // the cells have no trading of their own: they get the position / order lines and the Bollinger switch from this page
   if (!six) return;
-  const m = { simu: { poss: SRV ? POS : (pos ? { [pos.inst]: pos } : {}), ords: SRV ? ORD : (ord ? { [ord.inst]: ord } : {}) }, bb: bbOn, ema: emaOn, anchor };      // every instrument's lines: the Bi Coin cells show two coins
+  const m = { simu: { poss: SRV ? POS : (pos ? { [pos.inst]: pos } : {}), ords: SRV ? ORD : (ord ? { [ord.inst]: ord } : {}) }, bb: bbOn, ema: emaOn, rsi: rsiOn, rsip: rsiP, anchor };      // every instrument's lines: the Bi Coin cells show two coins
   sixFrames.forEach(f => { try { f.contentWindow.postMessage(m, "*"); } catch (e) {} });
 }
 if (CELL) window.addEventListener("message", e => {
   const d = e.data; if (!d || !d.simu) return;
   const k = JSON.stringify(d); if (k === sixPush.last) return; sixPush.last = k;
-  cellSim = d.simu; if (bbOn !== d.bb) { bbOn = d.bb; $("bb").classList.toggle("on", bbOn); }
-  if (emaOn !== d.ema) { emaOn = d.ema; $("emabtn").classList.toggle("on", emaOn); }
+  cellSim = d.simu; bbOn = d.bb; emaOn = d.ema; rsiOn = d.rsi;
+  if (rsiP !== d.rsip) { rsiP = d.rsip; recomputeRsi(); }
   if (d.anchor !== undefined && d.anchor !== anchor) { anchor = d.anchor; if (anchor) jumpTo(anchor); else view.off = 0; }
   render();
 });
@@ -311,7 +349,30 @@ $("gonow").onclick = () => { goClose(); anchor = null; view.off = 0; hover = nul
 
 // ---------- data ----------
 function parseK(a) { return { t: a[0], o: +a[1], h: +a[2], l: +a[3], c: +a[4], v: +a[5] }; }
+// RSI with Wilder smoothing (seed: simple average of the first rsiP changes), the same as Binance / TradingView
+const rsiOf = (g, l) => l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
+function recomputeRsi() {
+  const n = candles.length, p = rsiP;
+  rsiG = new Array(n).fill(null); rsiL = new Array(n).fill(null); rsiV = new Array(n).fill(null);
+  let g = 0, l = 0;
+  for (let i = 1; i < n; i++) {
+    const d = candles[i].c - candles[i - 1].c, up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= p) { g += up / p; l += dn / p; if (i < p) continue; }
+    else { g = (g * (p - 1) + up) / p; l = (l * (p - 1) + dn) / p; }
+    rsiG[i] = g; rsiL[i] = l; rsiV[i] = rsiOf(g, l);
+  }
+}
+// the close candle k needs for its RSI to read x, given the candles before it (null: no positive price gives it)
+function rsiPrice(x, k) {
+  const i = k - 1, p = rsiP;
+  if (i < 0 || rsiG[i] == null || !(x > 0 && x < 100)) return null;
+  const g = rsiG[i], l = rsiL[i], r = x / (100 - x), c = candles[i].c;
+  const up = (p - 1) * (r * l - g);
+  const price = up >= 0 ? c + up : c - (p - 1) * (g / r - l);
+  return price > 0 ? price : null;
+}
 function recomputeBands() {
+  recomputeRsi();
   bands = new Array(candles.length);
   for (let i = 0; i < candles.length; i++) {
     if (i < NB - 1) { bands[i] = null; continue; }
@@ -534,7 +595,7 @@ function render() {
   const UP = cssv("--up") || "#2ebd6b", DN = cssv("--dn") || "#e5534b", FG = cssv("--fg") || "#ddd", MUT = cssv("--muted") || "#888", LINE = cssv("--line") || "#333";
   ctx.clearRect(0, 0, W, H);
   ctx.font = "11px -apple-system,Segoe UI,Microsoft YaHei,sans-serif";
-  const L = 6, R = 62, T = 8, B = 20, pw = W - L - R, ph = H - T - B;
+  const L = 6, R = 62, T = 8, B = 20, pw = W - L - R, rh = rsiOn ? Math.max(44, Math.min(200, Math.round((H - T - B) * 0.26))) : 0, ph = H - T - B - rh, xb = T + ph + rh;     // rh: height of the RSI pane under the price pane; xb: where the time axis starts
   if (!candles.length) return;
 
   const n = Math.min(Math.round(view.n), Math.max(20, candles.length + 3));   // few bars (weekly / monthly history is short): do not squeeze them to one edge
@@ -568,8 +629,8 @@ function render() {
   for (let i = i0; i <= i1; i++) {
     if ((candles.length - 1 - i) % every !== 0) continue;
     const x = xOf(i), d = new Date(candles[i].t), prev = candles[i - 1] ? new Date(candles[i - 1].t) : null;
-    ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, T + ph); ctx.lineTo(Math.round(x) + 0.5, T + ph + 3); ctx.stroke();
-    ctx.fillStyle = MUT; ctx.fillText(tlabel(candles[i].t, tf === "4h" || tf === "1h" || tf === "1d" || tf === "1w" || tf === "1M" || !prev || prev.getDate() !== d.getDate()), x, T + ph + 5);
+    ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, xb); ctx.lineTo(Math.round(x) + 0.5, xb + 3); ctx.stroke();
+    ctx.fillStyle = MUT; ctx.fillText(tlabel(candles[i].t, tf === "4h" || tf === "1h" || tf === "1d" || tf === "1w" || tf === "1M" || !prev || prev.getDate() !== d.getDate()), x, xb + 5);
   }
 
   // Bollinger
@@ -662,17 +723,54 @@ function render() {
     ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(t.txt, L + pw + 6, t.ty);
   }
 
+  // RSI pane
+  const ry0 = T + ph + 10, ry1 = xb - 2, yR = v => ry1 - v / 100 * (ry1 - ry0), RC = "#c98bff";
+  if (rsiOn) {
+    ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(L, Math.round(T + ph + 4) + 0.5); ctx.lineTo(W, Math.round(T + ph + 4) + 0.5); ctx.stroke();
+    ctx.fillStyle = "rgba(201,139,255,0.07)"; ctx.fillRect(L, yR(70), pw, yR(30) - yR(70));
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    for (const v of [70, 30]) {
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = MUT; ctx.beginPath(); ctx.moveTo(L, Math.round(yR(v)) + 0.5); ctx.lineTo(L + pw, Math.round(yR(v)) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = MUT; ctx.fillText(String(v), L + pw + 6, yR(v));
+    }
+    ctx.strokeStyle = RC; ctx.lineWidth = 1.3; ctx.beginPath(); let s = false;
+    for (let i = i0; i <= i1; i++) { if (rsiV[i] == null) continue; const x = xOf(i), y = yR(rsiV[i]); if (!s) { ctx.moveTo(x, y); s = true; } else ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = RC; ctx.textBaseline = "top"; ctx.fillText("RSI(" + rsiP + ")" + (rsiV[i1] == null ? "" : " " + fmt(rsiV[i1])), L + 2, T + ph + 7);
+    if (rsiV[i1] != null) { const y = Math.max(ry0, Math.min(ry1 - 7, yR(rsiV[i1]))); ctx.fillStyle = RC; ctx.fillRect(L + pw + 1, y - 7, R - 2, 14); ctx.fillStyle = "#10151c"; ctx.textBaseline = "middle"; ctx.fillText(fmt(rsiV[i1]), L + pw + 6, y); }
+  }
+
   // crosshair with the price under the cursor
-  const inPlot = hover && hover.x >= L && hover.x <= L + pw && hover.y >= T && hover.y <= T + ph;
+  const inPlot = hover && hover.x >= L && hover.x <= L + pw && hover.y >= T && hover.y <= xb;
+  const inRsi = inPlot && rsiOn && hover.y > T + ph + 4;
   if (inPlot) {
     const idx = Math.max(i0, Math.min(i1, Math.round((hover.x - L) / step - 0.5 + first))), x = xOf(idx);
     ctx.strokeStyle = MUT; ctx.setLineDash([2, 3]);
-    ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, T); ctx.lineTo(Math.round(x) + 0.5, T + ph); ctx.moveTo(L, Math.round(hover.y) + 0.5); ctx.lineTo(L + pw, Math.round(hover.y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
-    const pv = lo + (1 - (hover.y - T) / ph) * (hi - lo);
-    ctx.fillStyle = "#2b3646"; ctx.fillRect(L + pw + 1, hover.y - 8, R - 2, 16); ctx.fillStyle = FG; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(fmt(pv), L + pw + 6, hover.y);
+    ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, T); ctx.lineTo(Math.round(x) + 0.5, xb); ctx.moveTo(L, Math.round(hover.y) + 0.5); ctx.lineTo(L + pw, Math.round(hover.y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+    if (!inRsi && hover.y <= T + ph) {
+      const pv = lo + (1 - (hover.y - T) / ph) * (hi - lo);
+      ctx.fillStyle = "#2b3646"; ctx.fillRect(L + pw + 1, hover.y - 8, R - 2, 16); ctx.fillStyle = FG; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(fmt(pv), L + pw + 6, hover.y);
+    }
     const tt = fullTime(candles[idx].t), tw = ctx.measureText(tt).width + 12;      // time of the candle under the cursor, on the time axis
     const tx = Math.max(0, Math.min(x - tw / 2, W - tw));
-    ctx.fillStyle = "#2b3646"; ctx.fillRect(tx, T + ph + 2, tw, 16); ctx.fillStyle = FG; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tt, tx + tw / 2, T + ph + 10);
+    ctx.fillStyle = "#2b3646"; ctx.fillRect(tx, xb + 2, tw, 16); ctx.fillStyle = FG; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tt, tx + tw / 2, xb + 10);
+    if (inRsi) {          // the RSI level under the cursor and the price the candle under the cursor needs to close at to get there
+      let v = Math.max(0, Math.min(100, (ry1 - hover.y) / (ry1 - ry0) * 100));
+      for (const s of [30, 50, 70]) if (Math.abs(hover.y - yR(s)) <= 3) v = s;     // snap to the usual levels
+      v = Math.round(v * 100) / 100;
+      const bar = candles[idx], need = rsiPrice(v, idx), real = rsiV[idx], live = idx === candles.length - 1;
+      ctx.fillStyle = "#2b3646"; ctx.fillRect(L + pw + 1, hover.y - 8, R - 2, 16); ctx.fillStyle = FG; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(fmt(v), L + pw + 6, hover.y);
+      const rows = [fullTime(bar.t) + (live ? " (当前K线)" : ""),
+        "RSI " + fmt(v) + (need == null ? " 无法达到" : " ⇒ 价格 " + fmt(need) + " (" + (need >= bar.c ? "+" : "") + fmt((need / bar.c - 1) * 100) + "%)"),
+        "该根实际 RSI " + (real == null ? "--" : fmt(real)) + " · " + (live ? "现价 " : "收盘 ") + fmt(bar.c)];
+      ctx.font = "12px -apple-system,Segoe UI,Microsoft YaHei,sans-serif";
+      const bw2 = Math.max(...rows.map(t => ctx.measureText(t).width)) + 16, bh = rows.length * 17 + 8;
+      let bx = hover.x + 14; if (bx + bw2 > L + pw) bx = hover.x - bw2 - 14; bx = Math.max(2, bx);
+      const by = Math.max(2, hover.y - bh - 10);
+      ctx.fillStyle = "rgba(43,54,70,0.96)"; ctx.fillRect(bx, by, bw2, bh); ctx.strokeStyle = RC; ctx.strokeRect(bx + 0.5, by + 0.5, bw2 - 1, bh - 1);
+      ctx.fillStyle = FG; ctx.textAlign = "left"; ctx.textBaseline = "middle"; rows.forEach((t, k) => ctx.fillText(t, bx + 8, by + 13 + k * 17));
+      ctx.font = "11px -apple-system,Segoe UI,Microsoft YaHei,sans-serif";
+    }
   }
 
   // header: Binance last price (the Yahoo QQQ price is updated by the websocket handler above)
