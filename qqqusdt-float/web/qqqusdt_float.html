@@ -86,7 +86,7 @@
     <span class="sp"></span>
     <span id="celltf"></span>
     <span id="tfs"></span>
-    <button id="indbtn" title="指标: 布林线 / EMA / RSI">指标 ▾</button>
+    <button id="indbtn" title="指标: 布林线 / EMA / RSI">IND ▾</button>
     <button id="gobtn" title="输入日期时间, 图表跳到那里; 之后切换周期都保持在这个时间 (如 2026-11-12 或 2026-11-12 18:30)">To</button>
     <button id="sbup" title="往上滑: 看更大的周期">▲</button><button id="sbdn" title="往下滑: 看更小的周期">▼</button>
     <button id="tribtn" title="Tri: 4h 1d 1w 1M in four panes">Tri</button>
@@ -187,11 +187,11 @@ const app = $("app"), cv = $("cv"), ctx = cv.getContext("2d");
 let tf = TFS.includes(Q.get("tf")) ? Q.get("tf") : (TFS.includes(store("tf")) ? store("tf") : "1h");
 let bbOn = store("bb") !== "0";
 const NES = [5, 10, 20], ECOL = ["#ff7ab6", "#4fd6c8", "#ffffff"];     // EMA periods and colours
-let emaOn = store("ema") === "1", emas = [[], [], []];
+let emaOn = false, emas = [[], [], []];
 const rsiClamp = v => { v = Math.round(+v); return v >= 2 && v <= 100 ? v : 14; };
-let rsiOn = store("rsi") === "1", rsiP = rsiClamp(store("rsip") || 14), rsiG = [], rsiL = [], rsiV = [];
+let rsiOn = store("rsi") !== "0", rsiP = rsiClamp(store("rsip") || 14), rsiG = [], rsiL = [], rsiV = [];
 let anchor = CELL && Q.get("at") ? +Q.get("at") : null;       // the time of the jump box: every period / instrument switch keeps the chart there (null: follow the latest candle)
-let candles = [], bands = [], ticker = null, tickerAt = 0, view = { n: 90, off: 0 }, hover = null;
+let candles = [], bands = [], ticker = null, tickerAt = 0, view = { n: 140, off: 0 }, hover = null;
 let ws = null, gen = 0, lastMsg = 0, status = "init", pollTimer = null, wd = null;
 
 Object.keys(INSTS).forEach(k => { const o = document.createElement("option"); o.value = k; o.textContent = INSTS[k].label; $("inst").appendChild(o); });
@@ -648,7 +648,7 @@ function render() {
   }
 
   // candles
-  const bw = Math.max(1, Math.min(step * 0.7, 26));
+  const bw = Math.max(1, Math.min(step * 0.62, 22));
   for (let i = i0; i <= i1; i++) {
     const c = candles[i], x = xOf(i), up = c.c >= c.o, col = up ? UP : DN;
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
@@ -882,7 +882,7 @@ cv.addEventListener("pointercancel", ptrUp);
 cv.addEventListener("wheel", e => { e.preventDefault(); view.n = Math.max(20, Math.min(400, view.n * (e.deltaY > 0 ? 1.15 : 0.87))); render(); }, { passive: false });
 cv.addEventListener("dblclick", () => {
   if (CELL && window.parent !== window) { try { window.parent.postMessage({ open: { inst, tf, src: dsrc } }, "*"); } catch (e) {} return; }     // six-period view: open this chart as the single chart
-  view.n = 90; view.off = 0; anchor = null; render();
+  view.n = 140; view.off = 0; anchor = null; render();
 });
 
 
